@@ -1,0 +1,19 @@
+import BodyCanvas3D, {
+  defaultPlacement,
+  type SurfacePlacement,
+} from './BodyCanvas3D';
+
+const [region, setRegion] = useState('Left forearm');
+const [size, setSize] = useState(4);
+const [placement3D, setPlacement3D] = useState<SurfacePlacement | null>(null);
+
+// Inside the page's JSX:
+<BodyCanvas3D
+  region={region}
+  size={size}
+  placement={placement3D}
+  onSelect={(placement) => {
+    setRegion(placement.region);
+    setPlacement3D(placement);
+  }}
+/>
