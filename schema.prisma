@@ -1,0 +1,139 @@
+// Proposed production schema; the interactive prototype does not connect to a database.
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  CLIENT
+  STAFF
+  ADMIN
+}
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+model User {
+  id String @id @default(cuid())
+  authSubject String @unique
+  email String @unique
+  name String
+  role Role @default(CLIENT)
+  intakes Intake[]
+  appointments Appointment[]
+  messages Message[]
+  createdAt DateTime @default(now())
+}
+model Artist {
+  id String @id @default(cuid())
+  name String
+  bio String
+  specialty String
+  credentials String?
+  portfolioUrls String[]
+  appointments Appointment[]
+}
+model Intake {
+  id String @id @default(cuid())
+  clientId String
+  client User @relation(fields: [clientId], references: [id])
+  phone String
+  encryptedHealthNotes String?
+  privateIdObjectKey String?
+  submittedAt DateTime @default(now())
+  retentionReviewAt DateTime
+  legalHold Boolean @default(false)
+  consent Consent?
+  @@index([clientId])
+  @@index([retentionReviewAt])
+}
+model Consent {
+  id String @id @default(cuid())
+  intakeId String @unique
+  intake Intake @relation(fields: [intakeId], references: [id])
+  waiverVersion String
+  waiverTextSnapshot String
+  signatureName String
+  signedAt DateTime @default(now())
+}
+model Appointment {
+  id String @id @default(cuid())
+  clientId String
+  client User @relation(fields: [clientId], references: [id])
+  artistId String
+  artist Artist @relation(fields: [artistId], references: [id])
+  preferredAt DateTime
+  service String
+  idea String
+  bodyRegion String
+  placement3D Json? // { region, point: [x,y,z], normal: [x,y,z] } in authored mannequin coordinates
+  sizeInches Float
+  status AppointmentStatus @default(REQUESTED)
+  quoteCents Int?
+  referenceObjectKeys String[]
+  messages Message[]
+  createdAt DateTime @default(now())
+  @@index([clientId])
+  @@index([artistId, preferredAt])
+}
+model Message {
+  id String @id @default(cuid())
+  appointmentId String
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  senderId String
+  sender User @relation(fields: [senderId], references: [id])
+  text String
+  sentAt DateTime @default(now())
+  @@index([appointmentId, sentAt])
+}
+
+// Production proposal: role/ownership checks and booking gate must run on server.
+enum IdReviewStatus {
+  PENDING
+  APPROVED
+  CHANGES_NEEDED
+}
+model IdentityReview {
+  id String @id @default(cuid())
+  clientId String
+  legalName String
+  dateOfBirth DateTime @db.Date
+  mailingAddress String
+  documentType String
+  documentExpiresAt DateTime @db.Date
+  method String
+  privateDocumentObjectKey String?
+  status IdReviewStatus @default(PENDING)
+  reviewedByStaffId String?
+  reviewedAt DateTime?
+  correctionNote String?
+  createdAt DateTime @default(now())
+  @@index([clientId, status])
+}
+// A visit record is distinct from an appointment request or ID review.
+// Retain minimum 2 years FROM SERVICE; preserve legal holds and premises access.
+model TattooServiceRecord {
+  id String @id @default(cuid())
+  clientId String
+  appointmentId String @unique
+  identityReviewId String
+  visitDate DateTime
+  clientPrintedName String
+  clientDateOfBirth DateTime @db.Date
+  clientAddress String
+  signatureObjectKey String
+  tattooDesign String
+  bodyLocation String
+  tattooArtistName String
+  soberAttestationAt DateTime
+  originalIdRecheckedByStaffId String
+  originalIdRecheckedAt DateTime
+  aftercareProvidedAt DateTime
+  retainUntilAtLeast DateTime
+  legalHold Boolean @default(false)
+  @@index([clientId, visitDate])
+}
