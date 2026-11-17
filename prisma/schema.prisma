@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "client"
+}
+datasource db {
+  provider = "postgresql"
+}
+enum Role {
+  CLIENT
+  STAFF
+}
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  CHANGES_NEEDED
+}
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  COMPLETED
+}
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  name String
+  passwordHash String
+  role Role @default(CLIENT)
+  createdAt DateTime @default(now())
+  sessions Session[]
+  resets PasswordReset[]
+  reviews IdentityReview[] @relation("ClientReviews")
+  reviewed IdentityReview[] @relation("StaffReviews")
+  intakes Intake[]
+  appointments Appointment[]
+  messages Message[]
+  uploads Upload[]
+  audits AuditEvent[]
+}
+model Session {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+}
+model PasswordReset {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  expiresAt DateTime
+  usedAt DateTime?
+}
+model RateLimit {
+  key String @id
+  count Int @default(1)
+  expiresAt DateTime
+}
+model Artist {
+  id String @id @default(cuid())
+  name String
+  specialty String
+  bio String
+  active Boolean @default(true)
+  appointments Appointment[]
+}
+model IdentityReview {
+  id String @id @default(cuid())
+  clientId String
+  client User @relation("ClientReviews",fields:[clientId],references:[id])
+  encryptedDetails String // Legal name, DOB, address, ID type and expiry; no ID image or number.
+  status ReviewStatus @default(PENDING)
+  note String?
+  reviewedById String?
+  reviewedBy User? @relation("StaffReviews",fields:[reviewedById],references:[id])
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  appointments Appointment[]
+  @@index([clientId,createdAt])
+}
+model Intake {
+  id String @id @default(cuid())
+  clientId String
+  client User @relation(fields:[clientId],references:[id])
+  encryptedDetails String
+  waiverVersion String
+  waiverText String
+  signedAt DateTime @default(now())
+  appointments Appointment[]
+  @@index([clientId,signedAt])
+}
+model Appointment {
+  id String @id @default(cuid())
+  clientId String
+  client User @relation(fields:[clientId],references:[id])
+  artistId String
+  artist Artist @relation(fields:[artistId],references:[id])
+  reviewId String
+  review IdentityReview @relation(fields:[reviewId],references:[id])
+  intakeId String
+  intake Intake @relation(fields:[intakeId],references:[id])
+  startsAt DateTime
+  endsAt DateTime
+  service String
+  idea String
+  bodyRegion String
+  sizeInches Float
+  placement3D Json?
+  status AppointmentStatus @default(REQUESTED)
+  quoteCents Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages Message[]
+  uploads Upload[]
+  serviceRecord ServiceRecord?
+  @@index([artistId,startsAt,endsAt])
+  @@index([clientId,createdAt])
+}
+model Message {
+  id String @id @default(cuid())
+  appointmentId String
+  appointment Appointment @relation(fields:[appointmentId],references:[id])
+  senderId String
+  sender User @relation(fields:[senderId],references:[id])
+  encryptedText String
+  sentAt DateTime @default(now())
+  @@index([appointmentId,sentAt])
+}
+model Upload {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation(fields:[ownerId],references:[id])
+  appointmentId String
+  appointment Appointment @relation(fields:[appointmentId],references:[id])
+  objectKey String @unique
+  encryptedName String
+  mimeType String
+  sizeBytes Int
+  createdAt DateTime @default(now())
+  @@index([appointmentId])
+}
+model ServiceRecord {
+  id String @id @default(cuid())
+  appointmentId String @unique
+  appointment Appointment @relation(fields:[appointmentId],references:[id])
+  encryptedSnapshot String
+  visitAt DateTime
+  retainUntil DateTime
+  legalHold Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([retainUntil,legalHold])
+}
+model AuditEvent {
+  id String @id @default(cuid())
+  actorId String
+  actor User @relation(fields:[actorId],references:[id])
+  action String
+  targetId String
+  createdAt DateTime @default(now())
+  @@index([targetId,createdAt])
+}
