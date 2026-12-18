@@ -1,0 +1,32 @@
+# Render Blueprint: one web service (frontend + API) and one Postgres database.
+# Note: Render matches the service and database below by name. Changing a name makes Render
+# create a brand-new site address and an empty database, so rename only as a planned move.
+# In Render: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: candi-tattoo
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: candi-tattoo-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: STAFF_EMAIL
+        sync: false   # Render asks for this when you create the Blueprint (Candi's login email)
+      - key: STAFF_PASSWORD
+        sync: false   # Render asks for this too (Candi's login password)
+      - key: STUDIO_TIMEZONE
+        value: America/New_York
+
+databases:
+  - name: candi-tattoo-db
+    plan: free
+    databaseName: candi
